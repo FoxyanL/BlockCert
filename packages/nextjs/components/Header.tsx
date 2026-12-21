@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { hardhat } from "viem/chains";
@@ -17,8 +16,12 @@ type HeaderMenuLink = {
 
 const menuLinks: HeaderMenuLink[] = [
   {
-    label: "Home",
+    label: "BlockCert",
     href: "/",
+  },
+  {
+    label: "Grades Manager",
+    href: "/grades",
   },
   {
     label: "Debug Contracts",
@@ -81,12 +84,12 @@ export const Header = () => {
           </ul>
         </details>
         <Link href="/" className="hidden lg:flex items-center gap-2 ml-4 mr-6 shrink-0">
-          <div className="flex relative w-10 h-10">
-            <Image alt="SE2 logo" className="cursor-pointer" fill src="/logo.svg" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-violet-700 text-sm font-bold text-white">
+            BC
           </div>
           <div className="flex flex-col">
-            <span className="font-bold leading-tight">Scaffold-ETH</span>
-            <span className="text-xs">Ethereum dev stack</span>
+            <span className="font-bold leading-tight">BlockCert</span>
+            <span className="text-xs">Проверка сертификатов</span>
           </div>
         </Link>
         <ul className="hidden lg:flex lg:flex-nowrap h-full m-0 p-0 list-none">
