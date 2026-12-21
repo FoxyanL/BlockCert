@@ -1,83 +1,83 @@
-# 🏗 Scaffold-ETH 2
+# BlockCert
 
-<h4 align="center">
-  <a href="https://docs.scaffoldeth.io">Documentation</a> |
-  <a href="https://scaffoldeth.io">Website</a>
-</h4>
+BlockCert — учебный прототип децентрализованного реестра электронных сертификатов. Организация регистрирует Keccak-256 хеш PDF в локальном блокчейне. Проверяющий загружает файл или вводит `bytes32` хеш и получает результат `VALID`, `REVOKED` либо `NOT FOUND`.
 
-🧪 An open-source, up-to-date toolkit for building decentralized applications (dapps) on the Ethereum blockchain. It's designed to make it easier for developers to create and deploy smart contracts and build user interfaces that interact with those contracts.
+PDF обрабатывается в браузере. В контракт попадают только хеш, адрес эмитента и время регистрации; файл не загружается на сервер. Для регистрации и отзыва нужен кошелёк владельца контракта, проверка выполняется без транзакции.
 
-> [!NOTE]
-> 🤖 Scaffold-ETH 2 is AI-ready! It has everything agents need to build on Ethereum. Check `.agents/`, `.claude/`, `.opencode` or `.cursor/` for more info.
+## Стек
 
-⚙️ Built using NextJS, RainbowKit, Hardhat, Wagmi, Viem, and Typescript.
+- Scaffold-ETH 2, Hardhat 3 и Solidity 0.8.30
+- Next.js App Router, React, TypeScript, Wagmi и Viem
+- локальная сеть Hardhat, chain ID `31337`
 
-- ✅ **Contract Hot Reload**: Your frontend auto-adapts to your smart contract as you edit it.
-- 🪝 **[Custom hooks](https://docs.scaffoldeth.io/hooks/)**: Collection of React hooks wrapper around [wagmi](https://wagmi.sh/) to simplify interactions with smart contracts with typescript autocompletion.
-- 🧱 [**Components**](https://docs.scaffoldeth.io/components/): Collection of common web3 components to quickly build your frontend.
-- 🔥 **Burner Wallet & Local Faucet**: Quickly test your application with a burner wallet and local faucet.
-- 🔐 **Integration with Wallet Providers**: Connect to different wallet providers and interact with the Ethereum network.
+## Требования
 
-![Debug Contracts tab](https://github.com/scaffold-eth/scaffold-eth-2/assets/55535804/b237af0c-5027-4849-a5c1-2e31495cccb1)
+- Node.js `>=22.13.0`
+- Yarn `4.x`
+- MetaMask или другой EIP-1193-совместимый кошелёк для операций эмитента
 
-## Requirements
+## Установка и запуск
 
-Before you begin, you need to install the following tools:
+Установите зависимости в корне проекта:
 
-- [Node (>= v22.13.0)](https://nodejs.org/en/download/)
-- Yarn ([v1](https://classic.yarnpkg.com/en/docs/install/) or [v2+](https://yarnpkg.com/getting-started/install))
-- [Git](https://git-scm.com/downloads)
-
-## Quickstart
-
-To get started with Scaffold-ETH 2, follow the steps below:
-
-1. Install dependencies if it was skipped in CLI:
-
-```
-cd my-dapp-example
+```bash
 yarn install
 ```
 
-2. Run a local network in the first terminal:
+Запустите локальную сеть, деплой и фронтенд в трёх отдельных терминалах:
 
-```
+```bash
 yarn chain
 ```
 
-This command starts a local Ethereum network using Hardhat. The network runs on your local machine and can be used for testing and development. You can customize the network configuration in `packages/hardhat/hardhat.config.ts`.
-
-3. On a second terminal, deploy the test contract:
-
-```
+```bash
 yarn deploy
 ```
 
-This command deploys a test smart contract to the local network. The contract is located in `packages/hardhat/contracts` and can be modified to suit your needs. The `yarn deploy` command uses the deploy script located in `packages/hardhat/deploy` to deploy the contract to the network. You can also customize the deploy script.
-
-4. On a third terminal, start your NextJS app:
-
-```
+```bash
 yarn start
 ```
 
-Visit your app on: `http://localhost:3000`. You can interact with your smart contract using the `Debug Contracts` page. You can tweak the app config in `packages/nextjs/scaffold.config.ts`.
+Откройте [http://localhost:3000](http://localhost:3000). Локальная сеть использует RPC `http://127.0.0.1:8545` и chain ID `31337`. После деплоя адрес контракта и ABI обновляются в `packages/nextjs/contracts/deployedContracts.ts`.
 
-Run smart contract test with `yarn hardhat:test`
+Для записи подключите в кошельке локальную сеть Hardhat и адрес, являющийся владельцем развёрнутого контракта. Учетные записи локальной сети предназначены только для разработки на localhost. Не импортируйте их в публичные сети и не используйте для реальных средств. Приватные ключи в репозитории не хранятся.
 
-- Edit your smart contracts in `packages/hardhat/contracts`
-- Edit your frontend homepage at `packages/nextjs/app/page.tsx`. For guidance on [routing](https://nextjs.org/docs/app/building-your-application/routing/defining-routes) and configuring [pages/layouts](https://nextjs.org/docs/app/building-your-application/routing/pages-and-layouts) checkout the Next.js documentation.
-- Edit your deployment scripts in `packages/hardhat/deploy`
+## Использование
 
+1. Эмитент выбирает PDF до 10 МБ. Приложение вычисляет Keccak-256 содержимого в браузере.
+2. Владелец контракта подтверждает транзакцию регистрации в кошельке. Повторный хеш контракт отклоняет.
+3. Для проверки выберите PDF или вставьте его `bytes32` хеш. Кошелёк и транзакция не требуются.
+4. Владелец может отозвать зарегистрированный сертификат. Повторно зарегистрировать его после отзыва нельзя.
+5. История регистрации и отзыва читается из событий контракта и обновляется при появлении новых блоков.
 
-## Documentation
+Для ознакомления приложены два синтетических PDF-примера: [certificate-demo.pdf](docs/certificate-demo.pdf) и [certificate-demo-active.pdf](docs/certificate-demo-active.pdf). Это вымышленные демонстрационные документы, они не подтверждают реальную квалификацию. Первый зарегистрирован и отозван в локальной демонстрационной сети; второй использовался для проверки регистрации и статуса VALID.
 
-Visit our [docs](https://docs.scaffoldeth.io) to learn how to start building with Scaffold-ETH 2.
+## Проверки
 
-To know more about its features, check out our [website](https://scaffoldeth.io).
+```bash
+yarn test
+yarn hardhat:compile
+yarn hardhat:check-types
+yarn next:check-types
+yarn next:build
+```
 
-## Contributing to Scaffold-ETH 2
+В `packages/hardhat/test/BlockCert.ts` проверяются регистрация, чтение, повторная регистрация, отзыв и права эмитента. Снимки трёх результатов проверки находятся в `docs/screenshots/`.
 
-We welcome contributions to Scaffold-ETH 2!
+## Отчёт
 
-Please see [CONTRIBUTING.MD](https://github.com/scaffold-eth/scaffold-eth-2/blob/main/CONTRIBUTING.md) for more information and guidelines for contributing to Scaffold-ETH 2.
+Итоговый отчёт по проекту с описанием архитектуры и снимками демонстрации: [Отчёт_BlockCert.pdf](docs/Отчёт_BlockCert.pdf).
+
+## Структура
+
+- `packages/hardhat/contracts/BlockCert.sol` — контракт реестра
+- `packages/hardhat/deploy/02_deploy_blockcert.ts` — деплой
+- `packages/hardhat/test/BlockCert.ts` — автоматизированные тесты
+- `packages/nextjs/app/page.tsx` — интерфейс регистрации и проверки
+- `packages/nextjs/contracts/deployedContracts.ts` — адреса и ABI
+- `/grades` — сохранённая страница GradesManager из предыдущей лабораторной работы
+- `docs/` — демонстрационный PDF, снимки интерфейса и итоговый отчёт
+
+## GitHub
+
+Репозиторий: [github.com/FoxyanL/BlockCert](https://github.com/FoxyanL/BlockCert) (private).
