@@ -17,7 +17,7 @@ describe("YourContract", function () {
   describe("Deployment", function () {
     it("Should have the right message on deploy", async function () {
       const { yourContract } = await networkHelpers.loadFixture(deployFixture);
-      expect(await yourContract.greeting()).to.equal("Building Unstoppable Apps!!!");
+      expect(await yourContract.greeting()).to.equal("Hello from Vakarchuk A.A.!");
     });
 
     it("Should allow setting a new message", async function () {

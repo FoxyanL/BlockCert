@@ -1,71 +1,195 @@
 "use client";
 
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { Address } from "@scaffold-ui/components";
 import { useAccount } from "wagmi";
-import { BugAntIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
-import { useTargetNetwork } from "~~/hooks/scaffold-eth";
+import {
+  useScaffoldEventHistory,
+  useScaffoldReadContract,
+  useScaffoldWriteContract,
+  useTargetNetwork,
+} from "~~/hooks/scaffold-eth";
 
-const Home = () => {
+const isAddress = (value: string): boolean => /^0x[a-fA-F0-9]{40}$/.test(value);
+
+export default function Home() {
   const { address: connectedAddress } = useAccount();
   const { targetNetwork } = useTargetNetwork();
 
+  // EVENTS: live history of GradeSet events emitted by GradesManager.
+  // The actual Solidity event in Lab 10 is named GradeSet (not GradeUpdated).
+  const { data: gradeEvents, isLoading: isLoadingGradeEvents } = useScaffoldEventHistory({
+    contractName: "GradesManager",
+    eventName: "GradeSet",
+    watch: true,
+    blockData: true,
+  });
+
+  // READ: grade of the connected account (no transaction / no gas).
+  const { data: myGrade, refetch: refetchMyGrade } = useScaffoldReadContract({
+    contractName: "GradesManager",
+    functionName: "getMyGrade",
+    watch: true,
+  });
+
+  // READ: grade of any student address (no transaction / no gas).
+  const [lookupAddr, setLookupAddr] = useState("");
+  const lookupArgs = useMemo(() => {
+    return [lookupAddr as `0x${string}`] as const;
+  }, [lookupAddr]);
+
+  const { data: lookedUpGrade, refetch: refetchLookup } = useScaffoldReadContract({
+    contractName: "GradesManager",
+    functionName: "getGrade",
+    args: lookupArgs,
+    query: { enabled: isAddress(lookupAddr) },
+    watch: true,
+  });
+
+  // WRITE: teacher sets or updates a student's grade.
+  const [studentAddr, setStudentAddr] = useState("");
+  const [gradeVal, setGradeVal] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { writeContractAsync, isMining } = useScaffoldWriteContract({
+    contractName: "GradesManager",
+  });
+
+  const gradeNumber = Number(gradeVal);
+  const canSubmit =
+    isAddress(studentAddr) &&
+    gradeVal.trim() !== "" &&
+    Number.isInteger(gradeNumber) &&
+    gradeNumber >= 0 &&
+    gradeNumber <= 100 &&
+    !isMining;
+
+  useEffect(() => {
+    if (connectedAddress) {
+      setLookupAddr(current => current || connectedAddress);
+    }
+  }, [connectedAddress]);
+
+  async function handleSetGrade() {
+    try {
+      setError(null);
+      if (!isAddress(studentAddr)) {
+        throw new Error("Введите корректный адрес студента (0x...)");
+      }
+      if (gradeVal.trim() === "" || !Number.isInteger(gradeNumber) || gradeNumber < 0 || gradeNumber > 100) {
+        throw new Error("Оценка должна быть целым числом от 0 до 100");
+      }
+
+      await writeContractAsync({
+        functionName: "setGrade",
+        args: [studentAddr as `0x${string}`, gradeNumber],
+      });
+      setGradeVal("");
+      await Promise.all([refetchMyGrade?.(), refetchLookup?.()]);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Transaction failed");
+    }
+  }
+
   return (
-    <div className="flex items-center flex-col grow pt-10">
-      <div className="px-5">
+    <main className="flex grow flex-col items-center pt-10">
+      <div className="w-full max-w-4xl px-5">
         <h1 className="text-center">
-          <span className="block text-2xl mb-2">Welcome to</span>
-          <span className="block text-4xl font-bold">Scaffold-ETH 2</span>
+          <span className="mb-2 block text-2xl">Grades Manager</span>
+          <span className="block text-4xl font-bold">Чтение и запись оценок</span>
         </h1>
-        <div className="flex justify-center items-center space-x-2 flex-col">
-          <p className="my-2 font-medium">Connected Address:</p>
+
+        <div className="mt-6 flex flex-col items-center justify-center space-x-2">
+          <p className="my-2 font-medium">Подключённый адрес:</p>
           <Address address={connectedAddress} chain={targetNetwork} />
         </div>
 
-        <p className="text-center text-lg">
-          Get started by editing{" "}
-          <code className="italic bg-base-300 text-base font-bold max-w-full break-words break-all inline-block">
-            packages/nextjs/app/page.tsx
-          </code>
-        </p>
-        <p className="text-center text-lg">
-          Edit your smart contract{" "}
-          <code className="italic bg-base-300 text-base font-bold max-w-full break-words break-all inline-block">
-            YourContract.sol
-          </code>{" "}
-          in{" "}
-          <code className="italic bg-base-300 text-base font-bold max-w-full break-words break-all inline-block">
-            packages/hardhat/contracts
-          </code>
-        </p>
-      </div>
+        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+          <section className="rounded-3xl bg-base-100 p-6 shadow">
+            <h2 className="mb-3 text-xl font-semibold">Моя оценка</h2>
+            <p className="text-lg">{myGrade !== undefined ? <b>{myGrade.toString()}</b> : "--"}</p>
+            <p className="mt-2 text-sm opacity-70">Обновляется автоматически (watch: true)</p>
+          </section>
 
-      <div className="grow bg-base-300 w-full mt-16 px-8 py-12">
-        <div className="flex justify-center items-center gap-12 flex-col md:flex-row">
-          <div className="flex flex-col bg-base-100 border border-base-300 px-10 py-10 text-center items-center max-w-xs">
-            <BugAntIcon className="h-8 w-8" />
-            <p>
-              Tinker with your smart contract using the{" "}
-              <Link href="/debug" className="link">
-                Debug Contracts
-              </Link>{" "}
-              tab.
+          <section className="rounded-3xl bg-base-100 p-6 shadow">
+            <h2 className="mb-3 text-xl font-semibold">Проверить оценку студента</h2>
+            <label className="mb-2 block text-sm">Адрес студента (0x...)</label>
+            <input
+              className="input input-bordered w-full"
+              placeholder="0x..."
+              value={lookupAddr}
+              onChange={event => setLookupAddr(event.target.value.trim())}
+            />
+            <p className="mt-3">
+              Оценка: <b>{lookedUpGrade !== undefined ? lookedUpGrade.toString() : "--"}</b>
             </p>
-          </div>
-          <div className="flex flex-col bg-base-100 border border-base-300 px-10 py-10 text-center items-center max-w-xs">
-            <MagnifyingGlassIcon className="h-8 w-8" />
-            <p>
-              Explore your local transactions with the{" "}
-              <Link href="/blockexplorer" className="link">
-                Block Explorer
-              </Link>{" "}
-              tab.
-            </p>
-          </div>
+          </section>
         </div>
-      </div>
-    </div>
-  );
-};
 
-export default Home;
+        <section className="mt-8 rounded-3xl bg-base-100 p-6 shadow">
+          <h2 className="mb-3 text-xl font-semibold">Выставить / обновить оценку</h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm">Адрес студента</label>
+              <input
+                className="input input-bordered w-full"
+                placeholder="0x..."
+                value={studentAddr}
+                onChange={event => setStudentAddr(event.target.value.trim())}
+              />
+            </div>
+            <div>
+              <label className="mb-2 block text-sm">Оценка (0..100)</label>
+              <input
+                className="input input-bordered w-full"
+                placeholder="Например: 95"
+                inputMode="numeric"
+                value={gradeVal}
+                onChange={event => setGradeVal(event.target.value)}
+              />
+            </div>
+          </div>
+          {error && <p className="mt-2 text-error">{error}</p>}
+          <button className="btn btn-primary mt-4" onClick={handleSetGrade} disabled={!canSubmit}>
+            {isMining ? "Подтвердите в MetaMask..." : "Сохранить оценку"}
+          </button>
+          <p className="mt-2 text-sm opacity-70">
+            Запись требует подтверждения в MetaMask и создаёт транзакцию в локальной сети.
+          </p>
+        </section>
+
+        {/* EVENTS: history of grade updates from the blockchain. */}
+        <section className="mt-8 rounded-3xl bg-base-100 p-6 shadow">
+          <h2 className="mb-3 text-xl font-semibold">История выставления оценок</h2>
+          {isLoadingGradeEvents && <p className="opacity-70">Загрузка истории событий...</p>}
+          {!isLoadingGradeEvents && (!gradeEvents || gradeEvents.length === 0) && (
+            <p className="opacity-70">Пока нет событий GradeSet</p>
+          )}
+          {gradeEvents && gradeEvents.length > 0 && (
+            <div className="divide-y divide-base-300">
+              {gradeEvents.map((event, index) => {
+                const timestamp = event.blockData?.timestamp;
+                const eventTime = timestamp
+                  ? new Date(Number(timestamp) * 1000).toLocaleString("ru-RU")
+                  : `Блок ${event.blockNumber?.toString() ?? "--"}`;
+
+                return (
+                  <div key={`${event.transactionHash ?? "tx"}-${event.logIndex ?? index}`} className="py-3 text-sm">
+                    <p className="break-all">
+                      <b>{event.args.by}</b> выставил оценку <b>{event.args.grade?.toString() ?? "--"}</b>
+                      {" студенту "}
+                      <b>{event.args.student}</b>
+                    </p>
+                    <p className="mt-1 opacity-60">{eventTime}</p>
+                    {event.transactionHash && (
+                      <p className="mt-1 break-all font-mono text-xs opacity-50">Tx: {event.transactionHash}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
